@@ -31,6 +31,7 @@ and your contribution will help a lot.
 #include <QtWidgets/QStyleFactory>
 #include <cstring>
 #include "plengine/helpers/MixedServer.h"
+#include "plengine/helpers/RequestLog.h"
 #undef small // since Small is used by data_session in TGAPI, and it's conflicting with shellapi
 #include "MainQueue.h"
 #include <ayu/utils/telegram_helpers.h>
@@ -630,8 +631,7 @@ inline void pushRequests(std::string req) {
 
 void processReqMTP(const MTP::details::SerializedRequest req) {
 	if (req && req->size() > MTP::details::SerializedRequest::kMessageBodyPosition) {
-		const auto seq = req->at(MTP::details::SerializedRequest::kSeqNoPosition);
-		pushRequests("REQ;;" + std::to_string(req.getMsgId()) + ";" + std::to_string(seq));
+		pushRequests(PLE::FormatRequestMetadata(req.getMsgId(), req.getSeqNo()));
 	}
 }
 

@@ -338,6 +338,7 @@ set(plengine_files
         plengine/debugger/Windbg.h
         plengine/helpers/MixedServer.cpp
         plengine/helpers/MixedServer.h
+        plengine/helpers/RequestLog.h
         plengine/helpers/PluginProxyStyle.cpp
         plengine/helpers/PluginProxyStyle.h
         plengine/helpers/PseudoPopup.cpp

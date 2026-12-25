@@ -394,6 +394,16 @@ void RegisterPythonHooks(py::module_ &module) {
 		.def_property_readonly("requestId", [](const Request &request) {
 			return request ? request->requestId : 0;
 		})
+		.def_property_readonly("msgId", [](const Request &request) {
+			return (request && request->size() > Request::kMessageBodyPosition)
+				? request.getMsgId()
+				: mtpMsgId(0);
+		})
+		.def_property_readonly("seqNo", [](const Request &request) {
+			return (request && request->size() > Request::kMessageBodyPosition)
+				? request.getSeqNo()
+				: uint32(0);
+		})
 		.def_property("body", [](const Request &request) {
 			return RequestBodyBytes(request, std::numeric_limits<size_t>::max());
 		}, &ReplaceRequestBody)
