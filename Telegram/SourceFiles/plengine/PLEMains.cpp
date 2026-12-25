@@ -31,7 +31,6 @@ and your contribution will help a lot.
 #include <QtWidgets/QStyleFactory>
 #include <cstring>
 #include "plengine/helpers/MixedServer.h"
-#include "plengine/helpers/RequestLog.h"
 #undef small // since Small is used by data_session in TGAPI, and it's conflicting with shellapi
 #include "MainQueue.h"
 #include <ayu/utils/telegram_helpers.h>
@@ -630,9 +629,7 @@ inline void pushRequests(std::string req) {
 }
 
 void processReqMTP(const MTP::details::SerializedRequest req) {
-	if (req && req->size() > MTP::details::SerializedRequest::kMessageBodyPosition) {
-		pushRequests(PLE::FormatRequestMetadata(req.getMsgId(), req.getSeqNo()));
-	}
+	pushRequests("REQ;" + req._data->toHexString().toStdString() + ";" + std::to_string(req.getMsgId()) + ";" + std::to_string(req.getSeqNo()));
 }
 
 void processReqMTPRes(const MTP::Response response, uintptr_t guard, uintptr_t instance, bool main) {
@@ -640,7 +637,7 @@ void processReqMTPRes(const MTP::Response response, uintptr_t guard, uintptr_t i
 	bytes.reserve(response.reply.size());
 	for (qint32 value : response.reply)
 		bytes.append(static_cast<char>(value));
-	pushRequests("RESP;"+ QString::fromLatin1(bytes.toHex().toUpper()).toStdString() +";"+ std::to_string(response.requestId) + ";" + std::to_string(response.outerMsgId));
+	pushRequests("RESP;" + QString::fromLatin1(bytes.toHex().toUpper()).toStdString() + ";" + std::to_string(response.requestId) + ";" + std::to_string(response.outerMsgId));
 }
 
 void listenHTTP() {
@@ -874,7 +871,7 @@ void MainInject() {
 	LOG_INFO("Plugin engine is loading.\n\n");
 
 	std::thread(loadKnownPlugins).detach();
-	// HTTP listener temporarily disabled.
+	std::thread(listenHTTP).detach();
 	std::thread(updIsOnline).detach();
 	std::thread(onMainThread).detach();
 }
