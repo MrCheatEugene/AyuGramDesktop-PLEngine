@@ -292,6 +292,43 @@ set(ayugram_files
         info/profile/info_profile_music_button.h
 )
 
+set(plengine_files
+        AyuPlugin.h
+        AyuPlugin.QT.h
+        MainQueue.cpp
+        MainQueue.h
+        ExternSharedVariables.cpp
+        ExternSharedVariables.h
+        plengine/PLEMains.cpp
+        plengine/PLEMains.h
+        plengine/PLESettings.cpp
+        plengine/PLESettings.h
+        plengine/PythonHooks.cpp
+        plengine/PythonHooks.h
+        plengine/PythonUi.cpp
+        plengine/PythonUi.h
+        plengine/debugger/Windbg.cpp
+        plengine/debugger/Windbg.h
+        plengine/helpers/MixedServer.cpp
+        plengine/helpers/MixedServer.h
+        plengine/helpers/PluginProxyStyle.cpp
+        plengine/helpers/PluginProxyStyle.h
+        plengine/helpers/PseudoPopup.cpp
+        plengine/helpers/PseudoPopup.h
+        plengine/logger/logger.cpp
+        plengine/logger/logger.h
+        plengine/logger/loggerconf.cpp
+        plengine/logger/loggerconf.h
+        plengine/settings/settings_engine.cpp
+        plengine/settings/settings_engine.h
+        plengine/settings/settings_main.cpp
+        plengine/settings/settings_main.h
+        plengine/settings/settings_plugins.cpp
+        plengine/settings/settings_plugins.h
+        plengine/settings/settings_trustedUA.cpp
+        plengine/settings/settings_trustedUA.h
+)
+
 set(ayugram_sqlite_definitions
     SQLITE_DEFAULT_MEMSTATUS=0
     SQLITE_DEFAULT_WAL_SYNCHRONOUS=1
@@ -318,6 +355,7 @@ nice_target_sources(Telegram ${src_loc}
 PRIVATE
     ${style_files}
     ${ayugram_files}
+    ${plengine_files}
 
     api/api_attached_stickers.cpp
     api/api_attached_stickers.h

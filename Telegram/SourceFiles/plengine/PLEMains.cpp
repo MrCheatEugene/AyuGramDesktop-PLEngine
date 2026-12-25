@@ -59,6 +59,18 @@ and your contribution will help a lot.
 #include <QtCore/QList>
 #include <ranges>
 
+// Definitions of the extern hook vectors declared in ui/PLEHooks.h and
+// webrtc/PLEHooks.h (dispatch sites live in lib_ui / lib_webrtc builds
+// that carry the AyuGram plugin-engine patches).
+namespace Ui {
+std::vector<Ui::PluginEventHandler> PLEEventHooks;
+}
+namespace Webrtc {
+std::vector<Webrtc::PluginAudioHandler> PLEAudioHooks;
+std::vector<Webrtc::PluginVideoHandler> PLEVideoHooks;
+}
+
+
 using json = nlohmann::json;
 using namespace ns;
 std::condition_variable cv;
