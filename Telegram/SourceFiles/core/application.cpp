@@ -125,10 +125,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/features/streamer_mode/streamer_mode.h"
 
 
-#ifdef Q_OS_WIN
-void StartLocalPlugins();
-#endif
-
 namespace Core {
 namespace {
 
@@ -474,10 +470,6 @@ void Application::run() {
 	DEBUG_LOG(("Application Info: showing."));
 	_lastActivePrimaryWindow->finishFirstShow();
 
-#ifdef Q_OS_WIN
-	StartLocalPlugins();
-#endif
-
 	if (!_lastActivePrimaryWindow->locked() && cStartToSettings()) {
 		_lastActivePrimaryWindow->showSettings();
 	}
@@ -637,6 +629,7 @@ void Application::processCreatedWindow(
 	if (AyuSettings::getInstance().streamerMode()) {
 		AyuFeatures::StreamerMode::hideWidgetWindow(window->widget());
 	}
+	wasRan = true;
 }
 
 void Application::startMediaView() {

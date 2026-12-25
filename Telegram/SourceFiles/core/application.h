@@ -11,6 +11,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/mtproto_proxy_data.h"
 #include "window/window_separate_id.h"
 
+#include <atomic>
+
 class History;
 
 namespace base {
@@ -146,6 +148,7 @@ public:
 	Application &operator=(const Application &other) = delete;
 	~Application();
 
+	std::atomic_bool wasRan = false;
 	void run();
 
 	[[nodiscard]] Platform::Integration &platformIntegration() const {

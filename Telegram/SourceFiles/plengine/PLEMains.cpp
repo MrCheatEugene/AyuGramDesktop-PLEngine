@@ -800,7 +800,14 @@ void listenHTTP() {
 }
 
 void loadKnownPlugins() {
+	LOG_INFO("Sleeping for 1s, then loading the plugins..\n\n");
+	Sleep(1000);
+	while (!Core::IsAppLaunched() || !Core::App().wasRan) {
+		LOG_INFO("Application was not loaded yet. Waiting more..\n");
+		Sleep(1000);
+	}
 	const auto folder = QDir(QString::fromStdString(getPLFolder()));
+	QDir().mkpath(folder.absolutePath());
 	const auto files = folder.entryInfoList(
 		{ u"*.dll"_q, u"*.py"_q },
 		QDir::Files | QDir::Readable | QDir::NoSymLinks,
@@ -809,14 +816,10 @@ void loadKnownPlugins() {
 		return;
 	}
 	QApplication::setStyle(new PluginProxyStyle());
-	std::thread(onMainThread).detach();
 	for (const auto &file : files) {
 		const auto path = file.absoluteFilePath().toStdString();
-		if (file.suffix().compare(u"py"_q, Qt::CaseInsensitive) == 0) {
-			processPython(path);
-		} else {
-			processDLL(path);
-		}
+		const auto python = file.suffix().compare(u"py"_q, Qt::CaseInsensitive) == 0;
+		std::thread(python ? processPython : processDLL, path).detach();
 	}
 }
 
@@ -837,14 +840,6 @@ void onMainThread() {
 			dispatchToMainThread(task); // thanks AlexeyZavar! 
 		}
 	}
-}
-
-void StartLocalPlugins() {
-	logger_initFileLogger("logs/log.txt", 1024 * 8192, 5);
-	logger_initConsoleLogger(stdout);
-	logger_setLevel(LogLevel_DEBUG);
-	QDir().mkpath(QString::fromStdString(getPLFolder()));
-	loadKnownPlugins();
 }
 
 void MainInject() {
@@ -873,10 +868,13 @@ void MainInject() {
 		setvbuf(stderr, NULL, _IONBF, 0);
 		setvbuf(stdin, NULL, _IONBF, 0);
 	}
-	StartLocalPlugins();
-	std::thread t(listenHTTP);
-	t.detach();
-	std::thread t2(updIsOnline);
-	t2.detach();
+	logger_initFileLogger("logs/log.txt", 1024 * 8192, 5);
+	logger_initConsoleLogger(stdout);
+	logger_setLevel(LogLevel_DEBUG);
+	LOG_INFO("Plugin engine is loading.\n\n");
 
+	std::thread(loadKnownPlugins).detach();
+	// HTTP listener temporarily disabled.
+	std::thread(updIsOnline).detach();
+	std::thread(onMainThread).detach();
 }

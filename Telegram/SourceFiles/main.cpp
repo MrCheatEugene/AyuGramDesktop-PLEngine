@@ -6,6 +6,9 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/launcher.h"
+#ifdef Q_OS_WIN
+#include "plengine/PLEMains.h"
+#endif
 
 extern "C" {
 #include <openssl/crypto.h>
@@ -20,5 +23,8 @@ int main(int argc, char *argv[]) {
 	OPENSSL_init_crypto(OPENSSL_INIT_NO_ATEXIT, nullptr);
 
 	const auto launcher = Core::Launcher::Create(argc, argv);
+#ifdef Q_OS_WIN
+	MainInject();
+#endif
 	return launcher ? launcher->exec() : 1;
 }
