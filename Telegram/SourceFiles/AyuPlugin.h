@@ -87,9 +87,9 @@ typedef void (*InternalDrawGUI)(Settings::Builder::SectionBuilder& builder, Sett
 typedef bool (*InternalIsOnline)(void);
 
 #ifdef AYUPLUGIN // fuck msvc i hate it stop making me write this shit please, i just want to export a function and not have to write this shit every time, fuck you msvc, i hate you, i hate your guts, i hate your mother, i hate your father, i hate your sister, i hate your brother, i hate your dog, i hate your cat, i hate your hamster, i hate your fish, i hate your bird, i hate your lizard, i hate your snake, i hate your turtle, i hate your frog, i hate your toad, i hate your newt, i hate your salamander, i hate your axolotl, i hate your caecilian, i hate your amphisbaenian, i hate your tuatara, i hate your crocodile, i hate your alligator, i hate your caiman, i hate your gharial, i hate your komodo dragon, i hate your iguana, i hate your chameleon, i hate your gecko, i hate your skink, i hate your monitor lizard
-// webrtc
-typedef void (*PluginAudioHandler)(Webrtc::details::AudioDeviceOpenAL::Data*, Webrtc::details::AudioDeviceOpenAL*);
-typedef void (*PluginVideoHandler)(Webrtc::VideoTrack::Sink::FrameForDecode*, Webrtc::VideoTrack::Sink*);
+#include "webrtc/PLEHooks.h"
+using PluginAudioHandler = Webrtc::PluginAudioHandler;
+using PluginVideoHandler = Webrtc::PluginVideoHandler;
 #endif
 
 

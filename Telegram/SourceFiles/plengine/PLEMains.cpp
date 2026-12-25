@@ -1,4 +1,4 @@
-﻿/*
+/*
 Emil Kh, AKA Pomorgite - t.me/Pomorgite // pmrgt.com
 AyuGram Plugin engine, 2026 // t.me/ayuplugg
 Follows GNU GPL v3 and Telegram Desktop licensing.
@@ -54,22 +54,11 @@ and your contribution will help a lot.
 #include "window/window_session_controller.h"
 #include "logger/logger.h"
 
+#include <QtCore/QDir>
 #include <QtCore/QMap>
 #include <QtCore/QString>
 #include <QtCore/QList>
 #include <ranges>
-
-// Definitions of the extern hook vectors declared in ui/PLEHooks.h and
-// webrtc/PLEHooks.h (dispatch sites live in lib_ui / lib_webrtc builds
-// that carry the AyuGram plugin-engine patches).
-namespace Ui {
-std::vector<Ui::PluginEventHandler> PLEEventHooks;
-}
-namespace Webrtc {
-std::vector<Webrtc::PluginAudioHandler> PLEAudioHooks;
-std::vector<Webrtc::PluginVideoHandler> PLEVideoHooks;
-}
-
 
 using json = nlohmann::json;
 using namespace ns;
@@ -115,7 +104,6 @@ namespace ns {
 	}
 }
 
-std::vector<std::string> fileNames = {};
 int pollingRate = 1000; // ms
 
 ApiWrap* activeAccWrapper;
@@ -191,7 +179,7 @@ bool IsTrustedUA(std::string ua, TypeTrust trust) {
 
 void updMemHelp() {
 	while (1) {
-		memHelper.applicationAddr = (uintptr_t)Core::Application::Instance;
+		memHelper.applicationAddr = (uintptr_t)&Core::App();
 		memHelper.isSharingScreen = Core::App().isSharingScreen();
 		memHelper.addToQueue = &AddToQueue;
 		memHelper.activeUserPtr = Core::App().activeAccount().session().user();
@@ -234,27 +222,19 @@ void loadMem() {
 std::string uintToJSON(uintptr_t addr) {
 	json b;
 	char addrv[128];
-	sprintf(addrv, "%p", addr);
+	sprintf(addrv, "%p", reinterpret_cast<void*>(addr));
 	b["address"] = addrv;
 	return b.dump();
 }
 
 std::string getPLFolder() {
-	char* path = new char[2048];
-	GetCurrentDirectoryA(2048, path);
-	std::string s = path;
-	return s + "\\plugins";
+	return QDir(QCoreApplication::applicationDirPath()).filePath(u"plugins"_q).toStdString();
 }
 
 void processDLL(std::string dll) {
 	std::string dllPath = std::string("[" + dll + "] ");
-	char* path = new char[2048];
-	PathCombineA(path, getPLFolder().c_str(), dll.c_str());
-	std::string plFolder = path;
-	wchar_t b[2048];
-	mbstowcs(b, plFolder.c_str(), 2048);
-	HINSTANCE dllInstance =
-		LoadLibrary(b);
+	const auto path = QString::fromStdString(dll).toStdWString();
+	const auto dllInstance = LoadLibraryW(path.c_str());
 
 	if (dllInstance == NULL) {
 		wchar_t a[512];
@@ -266,8 +246,10 @@ void processDLL(std::string dll) {
 		return;
 	}
 
-	AyuPlugin* pl = ((InternalPluginInfo)GetProcAddress(dllInstance, "pluginInfo"))();
+	const auto info = reinterpret_cast<InternalPluginInfo>(GetProcAddress(dllInstance, "pluginInfo"));
+	auto pl = info ? info() : nullptr;
 	if (pl == NULL) {
+		FreeLibrary(dllInstance);
 		wchar_t a[512];
 		std::string err = std::string("DLL ") + dll + std::string(" 's global structure failed to load with code  ") + std::to_string(GetLastError());
 		LOG_ERROR((err + std::string("\n")).c_str());
@@ -313,7 +295,7 @@ void processDLL(std::string dll) {
 	if (func8 != NULL) {
 		d.hooksList += "Can modify UI (RPWidget) \n";
 		LOG_DEBUG(std::string(dllPath + "Got RPWidget Event Hook!\n").c_str());
-		Ui::PLEEventHooks.push_back(func8);
+		Ui::RegisterEventHook(func8);
 	}
 	if (pls != NULL) {
 		d.hooksList += "Can modify QT styles (QT2D) \n";
@@ -393,15 +375,16 @@ void processDLL(std::string dll) {
 	}
 	if (func15 != NULL) {
 		Webrtc::RegisterVideoHook(func15);
-		d.hooksList += "Can read and modify webcam/screenshare feed before they're sent\n";
+		d.hooksList += "Can modify locally displayed video frames\n";
 		LOG_DEBUG(std::string(dllPath + "Got video tap hook!\n").c_str());
 	}
 	// End of altered AI code
 	d.usesHooks = d.hooksList.length() > 0; // simpler method
-	pl->memData.activeUserPtr = (uintptr_t)(UserData*)(Core::App().activeAccount().session().user());
-	pl->memData.activeSessionPtr = (uintptr_t)(&Core::App().activeAccount().session());
+	const auto session = Core::App().maybePrimarySession();
+	pl->memData.activeUserPtr = session ? uintptr_t(session->user().get()) : 0;
+	pl->memData.activeSessionPtr = uintptr_t(session);
 	pl->memData.addToQueue = &AddToQueue;
-	pl->memData.applicationAddr = (uintptr_t)Core::Application::Instance;
+	pl->memData.applicationAddr = (uintptr_t)&Core::App();
 	LOG_DEBUG(std::string(dllPath + "Shared memory pointers successfully!\n").c_str());
 
 	if (set_func != NULL) {
@@ -418,9 +401,15 @@ void processDLL(std::string dll) {
 	}
 	if (loop_func != NULL) {
 		LOG_DEBUG(std::string(dllPath + "Exec-ing loop..\n").c_str());
-		while (true) {
-			loop_func();
-		}
+		std::thread([loop = std::move(loop_func)] {
+			try {
+				while (true) {
+					loop();
+				}
+			} catch (const std::exception &error) {
+				LOG_ERROR("Plugin loop failed: %s\n", error.what());
+			}
+		}).detach();
 	}
 }
 
@@ -432,7 +421,7 @@ void RunPythonPlugin(
 		const py::dict &modules,
 		const py::str &moduleName,
 		bool &registered) {
-	const auto path = std::filesystem::absolute(std::filesystem::path(dll));
+	const auto path = std::filesystem::path(QString::fromStdString(dll).toStdWString());
 	const auto util = py::module_::import("importlib.util");
 	const auto spec = util.attr("spec_from_file_location")(moduleName, path.wstring());
 	if (spec.is_none() || spec.attr("loader").is_none()) {
@@ -472,9 +461,7 @@ void RunPythonPlugin(
 	// End of altered AI code
 
 	auto &app = Core::App();
-	const auto session = app.domain().accounts().empty()
-		? nullptr
-		: app.activeAccount().maybeSession();
+	const auto session = app.maybePrimarySession();
 	// This code was altered by a generative model
 	PLE::SetupPythonContext(mod, app, session, &AddToQueue);
 	// End of altered AI code
@@ -487,7 +474,7 @@ void RunPythonPlugin(
 	if (func8 != NULL) {
 		d.hooksList += "Can modify UI (RPWidget) \n";
 		LOG_DEBUG(std::string(dllPath + "Got RPWidget Event Hook!\n").c_str());
-		Ui::PLEEventHooks.push_back(func8);
+		Ui::RegisterEventHook(std::move(func8));
 	}
 
 	if (func != NULL) {
@@ -569,10 +556,15 @@ void RunPythonPlugin(
 
 	if (loop_func) {
 		LOG_DEBUG("%sExec-ing loop..\n", dllPath.c_str());
-		const auto release = py::gil_scoped_release();
-		while (true) {
-			loop_func();
-		}
+		std::thread([loop = std::move(loop_func)] {
+			try {
+				while (true) {
+					loop();
+				}
+			} catch (const std::exception &error) {
+				LOG_ERROR("Plugin loop failed: %s\n", error.what());
+			}
+		}).detach();
 	}
 }
 
@@ -637,7 +629,10 @@ inline void pushRequests(std::string req) {
 }
 
 void processReqMTP(const MTP::details::SerializedRequest req) {
-	pushRequests("REQ;"+ req._data->toHexString().toStdString() +";" + std::to_string(req.getMsgId()) + ";" + std::to_string(req.getSeqNo()));
+	if (req && req->size() > MTP::details::SerializedRequest::kMessageBodyPosition) {
+		const auto seq = req->at(MTP::details::SerializedRequest::kSeqNoPosition);
+		pushRequests("REQ;;" + std::to_string(req.getMsgId()) + ";" + std::to_string(seq));
+	}
 }
 
 void processReqMTPRes(const MTP::Response response, uintptr_t guard, uintptr_t instance, bool main) {
@@ -805,25 +800,24 @@ void listenHTTP() {
 }
 
 void loadKnownPlugins() {
-
-	LOG_INFO("Sleeping for 1s, then loading the plugins..\n\n");
-	Sleep(1000);
-	while (!Core::App().wasRan) {
-		LOG_INFO("Application was not loaded yet. Waiting more..\n");
-		Sleep(1000);
+	const auto folder = QDir(QString::fromStdString(getPLFolder()));
+	const auto files = folder.entryInfoList(
+		{ u"*.dll"_q, u"*.py"_q },
+		QDir::Files | QDir::Readable | QDir::NoSymLinks,
+		QDir::Name);
+	if (files.isEmpty()) {
+		return;
 	}
 	QApplication::setStyle(new PluginProxyStyle());
-	
-	for (auto b : fileNames) {
-		if(b.ends_with(".dll")==false && b.ends_with(".py") == false){
-			LOG_WARN((std::string("Skipping ") + b + std::string(", since it's not a DLL.\n")).c_str());
-			continue;
+	std::thread(onMainThread).detach();
+	for (const auto &file : files) {
+		const auto path = file.absoluteFilePath().toStdString();
+		if (file.suffix().compare(u"py"_q, Qt::CaseInsensitive) == 0) {
+			processPython(path);
+		} else {
+			processDLL(path);
 		}
-		LOG_INFO((std::string("Loading ") + b + std::string("\n")).c_str());
-		std::thread t((!b.ends_with(".py") ? processDLL : processPython), b);
-		t.detach();
 	}
-	LOG_INFO("Finished loading plugins!\n\n");
 }
 
 void onMainThread() {
@@ -845,6 +839,14 @@ void onMainThread() {
 	}
 }
 
+void StartLocalPlugins() {
+	logger_initFileLogger("logs/log.txt", 1024 * 8192, 5);
+	logger_initConsoleLogger(stdout);
+	logger_setLevel(LogLevel_DEBUG);
+	QDir().mkpath(QString::fromStdString(getPLFolder()));
+	loadKnownPlugins();
+}
+
 void MainInject() {
 
 	if (getenv("AYUPL_CONSOLE") != nullptr && std::string(getenv("AYUPL_CONSOLE"))=="1") {
@@ -862,56 +864,19 @@ void MainInject() {
 			char* _tmpfname;
 		} FILE_COMPLETE;
 		*(FILE_COMPLETE*)stdout =
-			*(FILE_COMPLETE*)_fdopen(_open_osfhandle((long)GetStdHandle(STD_OUTPUT_HANDLE), _O_TEXT), "w");
+			*(FILE_COMPLETE*)_fdopen(_open_osfhandle(reinterpret_cast<intptr_t>(GetStdHandle(STD_OUTPUT_HANDLE)), _O_TEXT), "w");
 		*(FILE_COMPLETE*)stderr =
-			*(FILE_COMPLETE*)_fdopen(_open_osfhandle((long)GetStdHandle(STD_ERROR_HANDLE), _O_TEXT), "w");
+			*(FILE_COMPLETE*)_fdopen(_open_osfhandle(reinterpret_cast<intptr_t>(GetStdHandle(STD_ERROR_HANDLE)), _O_TEXT), "w");
 		*(FILE_COMPLETE*)stdin =
-			*(FILE_COMPLETE*)_fdopen(_open_osfhandle((long)GetStdHandle(STD_INPUT_HANDLE), _O_TEXT), "r");
+			*(FILE_COMPLETE*)_fdopen(_open_osfhandle(reinterpret_cast<intptr_t>(GetStdHandle(STD_INPUT_HANDLE)), _O_TEXT), "r");
 		setvbuf(stdout, NULL, _IONBF, 0);
 		setvbuf(stderr, NULL, _IONBF, 0);
 		setvbuf(stdin, NULL, _IONBF, 0);
 	}
-	logger_initFileLogger("logs/log.txt", 1024 * 8192, 5); // 8kb file limit
-	logger_initConsoleLogger(stdout);
-	logger_setLevel(LogLevel_DEBUG);
-	LOG_INFO("Plugin engine is loading.\n\n");
-	wchar_t plFolder[2048];
-	std::string plF = getPLFolder();
-	LOG_INFO((std::string("Plugin folder: ") + plF + "\n").c_str());
-	mbstowcs(plFolder, plF.c_str(), 2048);
-	wchar_t plFiles[2048];
-	mbstowcs(plFiles, (plF + "\\*").c_str(), 2048);
-	CreateDirectory(plFolder, NULL);
-	WIN32_FIND_DATA ffd;
-	HANDLE hFind = FindFirstFile(plFiles, &ffd);
-	if (hFind != INVALID_HANDLE_VALUE) {
-		do {
-			if (!(ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-				char DefChar = ' ';
-				char* szTo = new char[2048];
-				WideCharToMultiByte(CP_ACP, 0, ffd.cFileName, -1, szTo, 260, &DefChar, NULL);
-
-				char* path = new char[2048];
-				PathCombineA(path, plF.c_str(), szTo);
-				std::string x = path;
-				fileNames.push_back(x);
-				char to[4096];
-				sprintf(to, "Found plugin: %s \n", szTo);
-				LOG_INFO(to);
-			}
-		} while (FindNextFile(hFind, &ffd));
-
-		FindClose(hFind);
-	}
-	else {
-		LOG_ERROR("Plugins folder was not found: Invalid handle\n");
-	}
-	std::thread a2(loadKnownPlugins);
-	a2.detach();
+	StartLocalPlugins();
 	std::thread t(listenHTTP);
 	t.detach();
 	std::thread t2(updIsOnline);
 	t2.detach();
-	std::thread t3(onMainThread); // main queue 
-	t3.detach();
+
 }

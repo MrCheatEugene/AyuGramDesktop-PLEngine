@@ -90,6 +90,32 @@ include(cmake/test_wallet_phrase_shares.cmake)
 
 set_target_properties(Telegram PROPERTIES AUTOMOC ON)
 
+find_package(Python 3.11 REQUIRED COMPONENTS Interpreter Development.Embed)
+include(FetchContent)
+FetchContent_Declare(pybind11
+    GIT_REPOSITORY https://github.com/pybind/pybind11.git
+    GIT_TAG v3.0.2
+    GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(pybind11)
+
+if (MSVC)
+    # Keep exported widget implementations even when only a plugin calls them.
+    target_link_options(Telegram PRIVATE "/WHOLEARCHIVE:$<TARGET_FILE:lib_ui>")
+    target_link_libraries(Telegram PRIVATE dnsapi mpr)
+
+    # Resolve embedded Python beside Telegram, retaining the system-only
+    # search policy for the other executables using common_options.
+    get_target_property(ple_link_options common_options INTERFACE_LINK_OPTIONS)
+    list(TRANSFORM ple_link_options REPLACE "^/DEPENDENTLOADFLAG:0x800$"
+        "/DEPENDENTLOADFLAG:$<IF:$<STREQUAL:$<TARGET_PROPERTY:NAME>,Telegram>,0xA00,0x800>")
+    set_property(TARGET common_options PROPERTY INTERFACE_LINK_OPTIONS "${ple_link_options}")
+    add_custom_command(TARGET Telegram POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:Python::Python>" "$<TARGET_FILE_DIR:Telegram>"
+        VERBATIM)
+endif()
+
 target_link_libraries(Telegram
 PRIVATE
     tdesktop::lib_fido2
@@ -132,7 +158,8 @@ PRIVATE
     desktop-app::external_tinylid
     desktop-app::external_wallet_engine
     desktop-app::external_xxhash
-    $<$<OR:$<CONFIG:Debug>,$<AND:$<CONFIG:Release>,$<BOOL:${TDESKTOP_RELEASE_TEST_HARNESS}>>>:desktop-app::external_webrtc>
+    desktop-app::external_webrtc
+    pybind11::embed
 
     # AyuGram filters
     ayugram::lib_icu

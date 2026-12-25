@@ -239,15 +239,16 @@ auto ReferenceHook(const py::object &module, const char *name, bool optional = f
 }
 
 Request SnapshotRequest(const Request &request) {
-	auto result = request;
-	if (result._data) {
-		result._data = std::make_shared<MTP::details::RequestData>(*result._data);
+	if (!request) {
+		return {};
 	}
+	auto result = Request::Prepare(1);
+	*result = *request;
 	return result;
 }
 
 size_t RequestBodySize(const Request &request) {
-	const auto data = request._data.get();
+	const auto data = request ? &*request : nullptr;
 	constexpr auto start = Request::kMessageBodyPosition;
 	if (!data || data->size() < start) {
 		return 0;
@@ -262,7 +263,7 @@ size_t RequestBodySize(const Request &request) {
 py::bytes RequestBodyBytes(const Request &request, size_t limit) {
 	const auto size = std::min(RequestBodySize(request), limit);
 	return size
-		? py::bytes(reinterpret_cast<const char*>(request._data->constData()
+		? py::bytes(reinterpret_cast<const char*>(request->constData()
 			+ Request::kMessageBodyPosition), size)
 		: py::bytes();
 }
@@ -277,18 +278,18 @@ void ReplaceRequestBody(Request &request, const py::bytes &payload) {
 	}
 	const auto oldWords = qsizetype(oldSize / sizeof(mtpPrime));
 	const auto newWords = qsizetype(data.size() / sizeof(mtpPrime));
-	const auto tail = request._data->size() - start - oldWords;
-	auto replacement = std::make_shared<MTP::details::RequestData>(*request._data);
+	const auto tail = request->size() - start - oldWords;
+	auto replacement = SnapshotRequest(request);
 	replacement->resize(start + newWords + tail);
 	const auto target = replacement->data();
 	target[Request::kMessageLengthPosition] = mtpPrime(data.size());
 	std::memcpy(target + start, data.data(), data.size());
 	if (tail) {
 		std::memcpy(target + start + newWords,
-			request._data->constData() + start + oldWords,
+			request->constData() + start + oldWords,
 			tail * sizeof(mtpPrime));
 	}
-	request._data = std::move(replacement);
+	request = std::move(replacement);
 }
 
 py::object TransportSession(const CallScope &scope, uintptr_t guard) {
@@ -360,12 +361,38 @@ std::tuple<int, int, int, int> Geometry(const QWidget &widget) {
 } // namespace
 
 void RegisterPythonHooks(py::module_ &module) {
+	py::class_<MsgId>(module, "MsgId")
+		.def(py::init<int64>(), py::arg("value"))
+		.def_readonly("bare", &MsgId::bare);
+	py::class_<MessageFlags>(module, "MessageFlags")
+		.def(py::init([](uint64 value) {
+			return MessageFlags::from_raw(value);
+		}), py::arg("value") = 0)
+		.def_property_readonly("value", &MessageFlags::value);
+	py::class_<MTP::Response>(module, "Response")
+		.def_readonly("requestId", &MTP::Response::requestId)
+		.def_readonly("outerMsgId", &MTP::Response::outerMsgId)
+		.def_property("reply", [](const MTP::Response &response) {
+			return py::bytes(reinterpret_cast<const char*>(response.reply.constData()),
+				response.reply.size() * sizeof(mtpPrime));
+		}, [](MTP::Response &response, const py::bytes &payload) {
+			const auto data = payload.cast<std::string>();
+			if (data.size() % sizeof(mtpPrime)) {
+				throw py::value_error("reply must contain whole TL words");
+			}
+			auto replacement = mtpBuffer(qsizetype(data.size() / sizeof(mtpPrime)));
+			if (!data.empty()) {
+				std::memcpy(replacement.data(), data.data(), data.size());
+			}
+			response.reply.swap(replacement);
+		})
+		.def("copy", [](const MTP::Response &response) { return response; });
 	py::class_<NativeReference>(module, "NativeReference")
 		.def_property_readonly("valid", &NativeReference::valid)
 		.def("__bool__", &NativeReference::exists);
 	py::class_<Request>(module, "SerializedRequest")
 		.def_property_readonly("requestId", [](const Request &request) {
-			return request._data ? request._data->requestId : 0;
+			return request ? request->requestId : 0;
 		})
 		.def_property("body", [](const Request &request) {
 			return RequestBodyBytes(request, std::numeric_limits<size_t>::max());

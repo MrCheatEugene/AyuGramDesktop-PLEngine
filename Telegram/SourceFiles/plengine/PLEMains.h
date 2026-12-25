@@ -51,6 +51,7 @@ struct SharedMemHelper
 	// to be extended
 };
 
+void StartLocalPlugins();
 void MainInject();
 void onMainThread();
 void loadKnownPlugins();
