@@ -72,19 +72,32 @@ public:
 
 	using ResponseType = void; // don't know real response type =(
 
+	std::shared_ptr<RequestData> _data;
+
 private:
 	explicit SerializedRequest(const RequestConstructHider::Tag &);
 
 	[[nodiscard]] size_t sizeInBytes() const;
 	[[nodiscard]] const void *dataInBytes() const;
 
-	std::shared_ptr<RequestData> _data;
-
 };
 
 class RequestData : public mtpBuffer {
 public:
 	explicit RequestData(const RequestConstructHider::Tag &) {
+	}
+
+	[[nodiscard]] QString toHexString() const {
+		/*
+		Emil Kh, AKA Pomorgite - t.me/Pomorgite // pmrgt.com
+		AyuGram Plugin engine, late 2026 // t.me/ayuplugg
+		Follows GNU GPL v3 and Telegram Desktop licensing.
+		*/
+		const auto raw = QByteArray::fromRawData(
+			reinterpret_cast<const char*>(constData()),
+			size() * sizeof(mtpPrime)
+		);
+		return QString::fromLatin1(raw.toHex(' '));
 	}
 
 	SerializedRequest after;

@@ -13,7 +13,7 @@
 
 namespace Settings::AyuBuilder {
 
-class AyuSectionBuilder {
+class __declspec(dllexport) AyuSectionBuilder {
 public:
 	explicit AyuSectionBuilder(Builder::SectionBuilder &builder);
 

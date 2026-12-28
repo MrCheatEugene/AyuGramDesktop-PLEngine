@@ -16,7 +16,7 @@ struct LevelMeter;
 
 namespace Ui {
 
-class LevelMeter : public RpWidget {
+class __declspec(dllexport) LevelMeter : public RpWidget {
 public:
 	LevelMeter(QWidget *parent, const style::LevelMeter &st);
 

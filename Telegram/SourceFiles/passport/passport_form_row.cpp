@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text_options.h"
 #include "styles/style_boxes.h"
 #include "styles/style_passport.h"
+#include <QtGui/QPainter>
 
 namespace Passport {
 
@@ -61,7 +62,7 @@ int FormRow::countAvailableWidth() const {
 }
 
 void FormRow::paintEvent(QPaintEvent *e) {
-	Painter p(this);
+	QPainter p(this);
 
 	const auto ms = getms();
 	paintRipple(p, 0, 0, ms);

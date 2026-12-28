@@ -41,7 +41,7 @@ struct SubTabsReorderUpdate {
 	} state = State::Started;
 };
 
-class SubTabs : public RpWidget {
+class __declspec(dllexport) SubTabs : public RpWidget {
 public:
 	using Options = SubTabsOptions;
 	using Tab = SubTabsTab;

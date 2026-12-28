@@ -16,7 +16,7 @@ class Renderer;
 
 namespace Ui::Premium {
 
-class Object3dCover : public RpWidget {
+class __declspec(dllexport) Object3dCover : public RpWidget {
 public:
 	struct Descriptor {
 		crl::time spinDuration = 0;

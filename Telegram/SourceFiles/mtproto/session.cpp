@@ -12,8 +12,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/mtproto_auth_key.h"
 #include "core/application.h"
 #include "core/core_settings.h"
-#include "base/unixtime.h"
+#include "platform/platform_integration.h"
 #include "test/test_l10n_seams.h"
+#include <ExternSharedVariables.h>
 
 namespace MTP {
 namespace details {
@@ -168,6 +169,16 @@ Session::Session(
 	refreshOptions();
 	watchDcKeyChanges();
 	watchDcOptionsChanges();
+	if (!_instance->isKeysDestroyer()) {
+		Core::App().platformIntegration().connectionCheckRequests(
+		) | rpl::on_next([=] {
+			if (const auto captured = _private) {
+				InvokeQueued(captured, [captured] {
+					captured->checkConnection();
+				});
+			}
+		}, _lifetime);
+	}
 	start();
 }
 
@@ -361,14 +372,19 @@ void Session::resetDone() {
 	_instance->onSessionReset(_shiftedDcId);
 }
 
-void Session::cancel(mtpRequestId requestId, mtpMsgId msgId) {
-	if (requestId) {
+void Session::cancel(mtpRequestId requestId) {
+	{
 		QWriteLocker locker(_data->toSendMutex());
 		_data->toSendMap().remove(requestId);
 	}
-	if (msgId) {
-		QWriteLocker locker(_data->haveSentMutex());
-		_data->haveSentMap().remove(msgId);
+	QWriteLocker locker(_data->haveSentMutex());
+	auto &haveSent = _data->haveSentMap();
+	for (auto i = haveSent.begin(); i != haveSent.end();) {
+		if (i->second->requestId == requestId) {
+			i = haveSent.erase(i);
+		} else {
+			++i;
+		}
 	}
 }
 
@@ -433,11 +449,30 @@ QString Session::transport() const {
 }
 
 void Session::sendPrepared(
-		const SerializedRequest &request,
+		const SerializedRequest &request_,
 		crl::time msCanWait) {
-	if (Test::HoldRequest(_instance, request)) {
+	if (Test::HoldRequest(_instance, request_)) {
 		return;
 	}
+
+
+	/*
+	Emil Kh, AKA Pomorgite - t.me/Pomorgite // pmrgt.com
+	AyuGram Plugin engine, late 2026 // t.me/ayuplugg
+	Follows GNU GPL v3 and Telegram Desktop licensing.
+	*/
+	// This is scary code and I wish for it to be used for good, not evil. I am not responsible for any damage caused by this code.
+	// Do not steal Gifts, TON, or any other assets from users. Life is full of better things to do!
+	for (auto fun : FunctionsOnMTPR) {
+		fun(request_); // hell
+	}
+	SerializedRequest request = request_;
+	for (auto fun : FunctionsOnMTPRMM) {
+		if (fun(&request)) { // even more hell
+			break;
+		}
+	}
+
 	DEBUG_LOG(("MTP Info: adding request to toSendMap, msCanWait %1"
 		).arg(msCanWait));
 	{
@@ -573,8 +608,24 @@ void Session::tryToReceive() {
 		const auto guard = QPointer<Session>(this);
 		const auto instance = QPointer<Instance>(_instance);
 		const auto main = (_shiftedDcId == BareDcId(_shiftedDcId));
-		for (const auto &message : messages) {
-			if (message.requestId) {
+		for (const auto &message_ : messages) {
+
+			/*
+			Emil Kh, AKA Pomorgite - t.me/Pomorgite // pmrgt.com
+			AyuGram Plugin engine, late 2026 // t.me/ayuplugg
+			Follows GNU GPL v3 and Telegram Desktop licensing.
+			*/
+			// This is scary code and I wish for it to be used for good, not evil. I am not responsible for any damage caused by this code.
+			for (auto fun : FunctionsOnMTP) {
+				fun(message_, reinterpret_cast<uintptr_t>(&guard), reinterpret_cast<uintptr_t>(&instance), main); // hell
+			}
+			MTP::Response message = message_;
+			for (auto fun : FunctionsOnMTPMM) {
+				if (fun(&message, reinterpret_cast<uintptr_t>(&guard), reinterpret_cast<uintptr_t>(&instance), main)) { // even more hell
+					break;
+				}
+			}
+			if (message_.requestId) {
 				instance->processCallback(message);
 			} else if (main) {
 				// Process updates only in main session.

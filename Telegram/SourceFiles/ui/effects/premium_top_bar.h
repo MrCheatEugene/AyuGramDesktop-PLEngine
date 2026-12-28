@@ -34,7 +34,7 @@ class Diamond;
 class Coin;
 class StarParticles;
 
-class TopBarAbstract : public RpWidget {
+class __declspec(dllexport) TopBarAbstract : public RpWidget {
 public:
 	TopBarAbstract(
 		QWidget *parent = nullptr,

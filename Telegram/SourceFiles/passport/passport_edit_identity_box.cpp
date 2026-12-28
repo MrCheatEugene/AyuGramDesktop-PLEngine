@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_widgets.h"
 #include "styles/style_boxes.h"
 #include "styles/style_passport.h"
+#include <QtGui/QPainter>
 
 namespace Passport {
 
@@ -109,7 +110,7 @@ int ScanButton::countAvailableWidth() const {
 }
 
 void ScanButton::paintEvent(QPaintEvent *e) {
-	Painter p(this);
+	QPainter p(this);
 
 	const auto ms = getms();
 	paintRipple(p, 0, 0, ms);

@@ -11,7 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Ui {
 
-class ResizeArea : public RpWidget {
+class __declspec(dllexport) ResizeArea : public RpWidget {
 public:
 	ResizeArea(QWidget *parent) : RpWidget(parent) {
 		setCursor(style::cur_sizehor);

@@ -11,7 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Ui {
 
-class AbstractSinglePreview : public RpWidget {
+class __declspec(dllexport) AbstractSinglePreview : public RpWidget {
 public:
 	using RpWidget::RpWidget;
 

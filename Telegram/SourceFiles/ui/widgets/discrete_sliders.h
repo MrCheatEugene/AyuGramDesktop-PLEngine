@@ -25,7 +25,7 @@ namespace Ui {
 
 class RippleAnimation;
 
-class DiscreteSlider : public RpWidget {
+class __declspec(dllexport) DiscreteSlider : public RpWidget {
 public:
 	DiscreteSlider(QWidget *parent, bool snapToLabel);
 	~DiscreteSlider();

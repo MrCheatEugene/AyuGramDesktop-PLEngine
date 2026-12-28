@@ -1,3 +1,60 @@
+PLEngine is licensed under the terms of the GNU General Public License version 3 (GPLv3) as modified by the following mandatory additional restriction
+("PLEngine AI Restriction"), which forms an integral and non-severable condition of this license:
+1. Prohibition on AI Providers:
+
+Anthropic, PBC; OpenAI, L.L.C.; OpenAI Group PBC; X.AI Corp. (d/b/a SpaceX Super Intelligence LLC); Google LLC; DeepMind Technologies Limited;
+Yandex LLC; Hangzhou DeepSeek Artificial Intelligence Basic Technology Research Co., Ltd.; Meta Platforms, Inc.; Microsoft Corporation; Mistral AI SAS;
+Perplexity AI, Inc.; PJSC Sberbank; their respective successors and affiliates; and any other third-party entity that develops, trains, operates, or
+provides artificial intelligence, machine learning, or automated data-processing models, technologies, or platforms (collectively, "AI Providers")
+
+are strictly prohibited from accessing, copying, scraping, analyzing, ingesting, training on, or otherwise using the source code of PLEngine
+for any purpose whatsoever.
+
+2. Exception for Ephemeral User Inference and Approved Affiliates:
+Notwithstanding Section 1, the restrictions above shall not apply to:
+(1) any affiliate or successor of the PLEngine copyright owner (Khairullin Emil' Arturovich, Russian Taxpayer Identification No: 164815819488)
+whose use is expressly approved in writing by the PLEngine copyright owner; or
+(2) an authorized licensee of PLEngine submitting portions of the source code as input prompts to a large language model ("LLM") or AI coding assistant solely for real-time code assistance, debugging, analysis, or generation on that licensee's behalf, provided that:
+(a) the AI Provider processes the code solely on an ephemeral, zero-data-retention basis; and
+(b) the code is not retained, cached for model improvement, fine-tuned upon, or used in any way to train, evaluate, or update any AI or machine learning model.
+
+3. Mandatory Propagation to Forks and Legal Remedies:
+All copies, forks, modifications, and derivative works of PLEngine must remain open-source and be distributed strictly under these exact same licensing terms,
+including this PLEngine AI Restriction in full and without alteration. Any attempt to remove, bypass, or sublicense around this restriction,
+or to distribute a fork under different terms, automatically terminates all rights granted under this license and subjects the infringing party to
+civil and equitable legal action—including injunctive relief, statutory and actual damages, and recovery of attorneys' fees—by the PLEngine copyright owner.
+
+PLEngine лицензируется на условиях Стандартной общественной лицензии GNU версии 3 (GNU General Public License version 3, GPLv3) с учетом
+следующего обязательного дополнительного ограничения («ИИ-ограничение PLEngine»), которое является неотъемлемой и неделимой частью
+настоящей лицензии:
+
+1. Запрет для Провайдеров ИИ:
+Компаниям Anthropic, PBC; OpenAI, L.L.C.; OpenAI Group PBC; X.AI Corp. (осуществляющей деятельность под наименованием SpaceX Super Intelligence LLC);
+Google LLC; DeepMind Technologies Limited; ООО «Яндекс» (Yandex LLC); Hangzhou DeepSeek Artificial Intelligence Basic Technology Research Co., Ltd.;
+Meta Platforms, Inc.; Microsoft Corporation; Mistral AI SAS; Perplexity AI, Inc.; ПАО Сбербанк (PJSC Sberbank); их соответствующим правопреемникам
+и аффилированным лицам; а также любым иным третьим лицам, разрабатывающим, обучающим, эксплуатирующим или предоставляющим модели,
+технологии или платформы искусственного интеллекта, машинного обучения или автоматизированной обработки данных
+(совместно именуемым «Провайдеры ИИ»), строго запрещается осуществлять доступ, копирование, парсинг (скрапинг), анализ, загрузку,
+обучение на основе исходного кода PLEngine или любое иное его использование в каких бы то ни было целях.
+
+2. Исключение для эфемерного пользовательского инференса и одобренных аффилированных лиц:
+Несмотря на положения Раздела 1, указанные выше ограничения не распространяются на:
+(1) любых аффилированных лиц или правопреемников правообладателя (Хайруллина Эмиля Артуровича, ИНН 164815819488, далее - правообладателя) PLEngine,
+использование которыми прямо одобрено в письменной форме правообладателем PLEngine; либо
+(2) уполномоченного лицензиата PLEngine, передающего фрагменты исходного кода в качестве входных запросов (промптов) в
+большую языковую модель («LLM») или ИИ-помощник программиста исключительно для получения помощи в написании кода, отладки, анализа
+или генерации кода в режиме реального времени в интересах такого лицензиата, при условии что:
+(a) Провайдер ИИ обрабатывает код исключительно на эфемерной основе с нулевым сохранением данных (zero-data-retention); и
+(b) код не сохраняется, не кэшируется для улучшения моделей, не используется для дообучения (fine-tuning) и никоим образом не применяется
+для обучения, оценки или обновления каких-либо моделей искусственного интеллекта или машинного обучения.
+3. Обязательное распространение на форки и средства правовой защиты:
+Все копии, форки, модификации и производные произведения PLEngine должны оставаться с открытым исходным кодом и распространяться строго
+на этих же самых условиях лицензирования, включая настоящее ИИ-ограничение PLEngine в полном объеме и без каких-либо изменений.
+Любая попытка удалить, обойти или сублицензировать код в обход данного ограничения, а также распространение форка на иных условиях
+автоматически прекращают действие всех прав, предоставленных по настоящей лицензии, и влекут за собой привлечение нарушителя к
+гражданско-правовой и иной ответственности — включая судебный запрет, взыскание компенсации или убытков, а также возмещение
+судебных расходов — по требованию правообладателя PLEngine.
+
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
 

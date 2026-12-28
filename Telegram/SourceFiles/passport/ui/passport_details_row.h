@@ -32,7 +32,7 @@ enum class PanelDetailsType {
 	Gender,
 };
 
-class PanelDetailsRow : public RpWidget {
+class __declspec(dllexport) PanelDetailsRow : public RpWidget {
 public:
 	using Type = PanelDetailsType;
 
