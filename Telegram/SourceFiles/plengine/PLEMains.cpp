@@ -1,4 +1,4 @@
-/*
+﻿/*
 Emil Kh, AKA Pomorgite - t.me/Pomorgite // pmrgt.com
 AyuGram Plugin engine, 2026 // t.me/ayuplugg
 Follows GNU GPL v3 and Telegram Desktop licensing.
@@ -53,7 +53,6 @@ and your contribution will help a lot.
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "logger/logger.h"
-
 #include <QtCore/QDir>
 #include <QtCore/QMap>
 #include <QtCore/QString>
@@ -277,7 +276,6 @@ void processDLL(std::string dll) {
 	InternalMTPRequestHandler func12 = (InternalMTPRequestHandler)GetProcAddress(dllInstance, "handleMTPRequest");
 	InternalMTPRequestMiddleman func13 = (InternalMTPRequestMiddleman)GetProcAddress(dllInstance, "proxyMTPRequest");
 
-
 	Webrtc::PluginAudioHandler func14 = (Webrtc::PluginAudioHandler)GetProcAddress(dllInstance, "proxyAudioFrame");
 	Webrtc::PluginVideoHandler func15 = (Webrtc::PluginVideoHandler)GetProcAddress(dllInstance, "proxyVideoFrame");
 	auto pls = (InternalPluginStyles)GetProcAddress(dllInstance, "pluginStyles");
@@ -376,6 +374,7 @@ void processDLL(std::string dll) {
 	if (func15 != NULL) {
 		Webrtc::RegisterVideoHook(func15);
 		d.hooksList += "Can modify locally displayed video frames\n";
+		d.hooksList += "Can read and modify webcam/screenshare feed before they're sent\n";
 		LOG_DEBUG(std::string(dllPath + "Got video tap hook!\n").c_str());
 	}
 	// End of altered AI code
@@ -565,6 +564,205 @@ void RunPythonPlugin(
 				LOG_ERROR("Plugin loop failed: %s\n", error.what());
 			}
 		}).detach();
+	}
+}
+
+void ReportPythonError(const std::string &prefix, const std::string &error) {
+	const auto message = prefix + error;
+	LOG_ERROR("%s\n", message.c_str());
+	const auto text = QString::fromStdString(message).toStdWString();
+	MessageBoxW(nullptr, text.c_str(), L"Python plugin error", MB_OK | MB_ICONERROR);
+}
+
+} // namespace
+
+void processPython(std::string dll) {
+	const auto dllPath = "[py][" + dll + "] ";
+	try {
+		static auto started = std::once_flag();
+		std::call_once(started, [] {
+			py::initialize_interpreter(false, 0, nullptr, false);
+			PyEval_SaveThread();
+		});
+	} catch (const std::exception &error) {
+		ReportPythonError(dllPath, error.what());
+		return;
+	}
+
+	const auto gil = py::gil_scoped_acquire();
+	auto error = std::string();
+	try {
+		py::module_::import("ayu_tl");
+		const auto modules = py::module_::import("sys").attr("modules").cast<py::dict>();
+		static auto nextModule = uint64(0);
+		const auto name = py::str("_ayugram_plugin_" + std::to_string(++nextModule));
+		auto registered = false;
+		try {
+			RunPythonPlugin(dll, dllPath, modules, name, registered);
+		} catch (...) {
+			if (!registered && PyDict_DelItem(modules.ptr(), name.ptr()) == -1) {
+				PyErr_Clear();
+			}
+			throw;
+		}
+		return;
+	} catch (const std::exception &exception) {
+		error = exception.what();
+	}
+	const auto release = py::gil_scoped_release();
+	ReportPythonError(dllPath, error);
+}
+
+
+namespace {
+
+void RunPythonPlugin(
+		const std::string &dll,
+		const std::string &dllPath,
+		const py::dict &modules,
+		const py::str &moduleName,
+		bool &registered) {
+	const auto path = std::filesystem::absolute(std::filesystem::path(dll));
+	const auto util = py::module_::import("importlib.util");
+	const auto spec = util.attr("spec_from_file_location")(moduleName, path.wstring());
+	if (spec.is_none() || spec.attr("loader").is_none()) {
+		throw std::runtime_error("Cannot create Python module from the plugin path");
+	}
+	const auto mod = util.attr("module_from_spec")(spec);
+	modules[moduleName] = mod;
+	spec.attr("loader").attr("exec_module")(mod);
+
+	const auto info = mod.attr("plugin_info")().cast<py::dict>();
+	auto d = PluginData{
+		.name = info["name"].cast<std::string>(),
+		.description = info["description"].cast<std::string>(),
+		.modulePath = path.string(),
+	};
+	if (d.name.empty() || info["moduleName"].cast<std::string>().empty()) {
+		throw py::value_error("Expected non-empty name and moduleName in plugin_info()");
+	}
+	// This code was altered by a generative model
+	auto hooks = PLE::LoadPythonHooks(mod);
+	// End of altered AI code
+	auto set_func = mod.attr("internalSetup").cast<std::function<PLEFunSetup>>();
+	auto loop_func = mod.attr("internalLoop").cast<std::function<PLEFunLoop>>();
+	auto func4 = mod.attr("doReturnIsOnline").cast<std::function<PLEFunIsOnline>>();
+	auto func6 = PLE::MakePythonDrawGui(mod.attr("doDrawGUI"));
+	// This code was altered by a generative model
+	auto &func = hooks.filter;
+	auto &func2 = hooks.prepareMessage;
+	auto &func5 = hooks.excludeDeletion;
+	auto &func7 = hooks.drawPopup;
+	auto &func8 = hooks.widgetEvent;
+	auto &func9 = hooks.historyItem;
+	auto &func10 = hooks.response;
+	auto &func11 = hooks.proxyResponse;
+	auto &func12 = hooks.request;
+	auto &func13 = hooks.proxyRequest;
+	// End of altered AI code
+
+	auto &app = Core::App();
+	const auto session = app.domain().accounts().empty()
+		? nullptr
+		: app.activeAccount().maybeSession();
+	// This code was altered by a generative model
+	PLE::SetupPythonContext(mod, app, session, &AddToQueue);
+	// End of altered AI code
+	LOG_DEBUG("%sShared memory pointers successfully!\n", dllPath.c_str());
+	if (set_func) {
+		LOG_DEBUG("%sExec-ing setup..\n", dllPath.c_str());
+		set_func();
+	}
+
+	if (func8 != NULL) {
+		d.hooksList += "Can modify UI (RPWidget) \n";
+		LOG_DEBUG(std::string(dllPath + "Got RPWidget Event Hook!\n").c_str());
+		Ui::PLEEventHooks.push_back(func8);
+	}
+
+	if (func != NULL) {
+		FunctionsOnFilter.push_back(func);
+		d.hooksList += "Shared filters hook (can filter out messages before shared filters) \n";
+		LOG_DEBUG(std::string(dllPath + "Got shared filters function handle!\n").c_str());
+	}
+	if (func2 != NULL) {
+		FunctionsOnPrepare.push_back(func2);
+		d.hooksList += "Message preparation hook (can intercept your messages, and change them on send time) \n";
+		LOG_DEBUG(std::string(dllPath + "Got message preparation function handle!\n").c_str());
+	}
+	if (func4 != NULL) {
+		FunctionsOnIsOnline.push_back(func4);
+		d.hooksList += "Online hook (can modify your online state) \n";
+		LOG_DEBUG(std::string(dllPath + "Got online function handle!\n").c_str());
+	}
+	if (func5 != NULL) {
+		FunctionsExcludeDeleted.push_back(func5);
+		d.hooksList += "Exclude deletion hook (can exclude messages out of \"save deleted\") \n";
+		LOG_DEBUG(std::string(dllPath + "Got InternalExcludeDeletion function handle!\n").c_str());
+	}
+	if (func6 != NULL) {
+		FunctionsDrawGUI.push_back(func6);
+		d.hooksList += "Can draw GUI \n";
+		d.drawGUI = func6;
+		LOG_DEBUG(std::string(dllPath + "Got DrawGUI function handle!\n").c_str());
+	}
+	if (func7 != NULL) {
+		FunctionsDrawPopup.push_back(func7);
+		d.hooksList += "Can add popup items \n";
+		d.drawPopupItem = func7;
+		LOG_DEBUG(std::string(dllPath + "Got Popup Item function handle!\n").c_str());
+	}
+	if (func9 != NULL) {
+		FunctionsOnHI.push_back(func9);
+		d.hooksList += "Can read and modify messages at render \n";
+		LOG_DEBUG(std::string(dllPath + "Got HistoryItem Hook!\n").c_str());
+	}
+	if (func10 != NULL) {
+		FunctionsOnMTP.push_back(func10);
+		d.hooksList += "Can read every MTProto response (all user data)\n";
+		LOG_DEBUG(std::string(dllPath + "Got MTProto tap hook!\n").c_str());
+	}
+	if (func11 != NULL) {
+		FunctionsOnMTPMM.push_back(func11);
+		d.hooksList += "Can modify MTProto responses (and client behaviour)\n";
+		LOG_DEBUG(std::string(dllPath + "Got MTProto middleman hook!\n").c_str());
+	}
+	if (func12 != NULL) {
+		FunctionsOnMTPR.push_back(func12);
+		d.hooksList += "Can read every MTProto request (all user data)\n";
+		LOG_DEBUG(std::string(dllPath + "Got MTProto request tap hook!\n").c_str());
+	}
+	if (func13 != NULL) {
+		FunctionsOnMTPRMM.push_back(func13);
+		d.hooksList += "Can modify MTProto requests (and client behaviour)\n";
+		LOG_DEBUG(std::string(dllPath + "Got MTProto requests middleman hook!\n").c_str());
+	}
+	// This code was altered by a generative model
+	if (hooks.audio) {
+		Webrtc::RegisterAudioHook(std::move(hooks.audio));
+		d.hooksList += "Can access captured audio frames \n";
+	}
+	if (hooks.video) {
+		Webrtc::RegisterVideoHook(std::move(hooks.video));
+		d.hooksList += "Can access presented video frames \n";
+	}
+	// End of altered AI code
+	d.usesHooks = !d.hooksList.empty();
+	if (set_func) {
+		d.hooksList += "Has Setup function (will run once on startup) \n";
+	}
+	if (loop_func) {
+		d.hooksList += "Has Loop function (will run in a loop) \n";
+	}
+	pluginsData.push_back(std::move(d));
+	registered = true;
+
+	if (loop_func) {
+		LOG_DEBUG("%sExec-ing loop..\n", dllPath.c_str());
+		const auto release = py::gil_scoped_release();
+		while (true) {
+			loop_func();
+		}
 	}
 }
 
@@ -813,10 +1011,15 @@ void loadKnownPlugins() {
 		return;
 	}
 	QApplication::setStyle(new PluginProxyStyle());
-	for (const auto &file : files) {
-		const auto path = file.absoluteFilePath().toStdString();
-		const auto python = file.suffix().compare(u"py"_q, Qt::CaseInsensitive) == 0;
-		std::thread(python ? processPython : processDLL, path).detach();
+	
+	for (auto b : fileNames) {
+		if(b.ends_with(".dll")==false && b.ends_with(".py") == false){
+			LOG_WARN((std::string("Skipping ") + b + std::string(", since it's not a DLL.\n")).c_str());
+			continue;
+		}
+		LOG_INFO((std::string("Loading ") + b + std::string("\n")).c_str());
+		std::thread t((!b.ends_with(".py") ? processDLL : processPython), b);
+		t.detach();
 	}
 }
 
