@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "base/timer.h"
+#include "mtproto/mtproto_auth_key.h"
 #include "mtproto/mtproto_proxy_data.h"
 #include "window/window_separate_id.h"
 
@@ -174,7 +175,7 @@ public:
 	}
 
 	// Windows interface.
-	bool hasActiveWindow(not_null<Main::Session*> session) const;
+	__declspec(dllexport) bool hasActiveWindow(not_null<Main::Session*> session) const;
 	[[nodiscard]] bool isWindowInSettings(
 		not_null<Window::Controller*> window) const;
 	void reseedWindowInSettings();
@@ -256,10 +257,10 @@ public:
 	}
 
 	// Domain component.
-	[[nodiscard]] Main::Domain &domain() const {
+	__declspec(dllexport) [[nodiscard]] Main::Domain &domain() const {
 		return *_domain;
 	}
-	[[nodiscard]] Main::Account &activeAccount() const;
+	__declspec(dllexport) [[nodiscard]] Main::Account &activeAccount() const;
 	[[nodiscard]] bool someSessionExists() const;
 	[[nodiscard]] Export::Manager &exportManager() const {
 		return *_exportManager;
@@ -378,6 +379,7 @@ public:
 	[[nodiscard]] rpl::producer<> systemSleepEvents() const;
 
 	static void RegisterUrlScheme();
+	static Application *Instance;
 
 protected:
 	bool eventFilter(QObject *object, QEvent *event) override;
@@ -422,7 +424,6 @@ private:
 		const QString &url,
 		const QVariant &context);
 
-	static Application *Instance;
 	struct InstanceSetter {
 		InstanceSetter(not_null<Application*> instance) {
 			Expects(Instance == nullptr);

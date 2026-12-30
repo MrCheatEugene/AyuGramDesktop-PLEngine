@@ -189,17 +189,26 @@ It'll be ran once by the engine, with all of the memory pointers loaded in. Loop
 
 
 ### Internal Loop
-You can define a loop. <br>
-`EXTERN_DLL_EXPORT void internalLoop() {` <br>
-That's it. It's a loop. It'll run in an another loop function in the thread, so you don't have to do: 
+
+Export `internalLoop` to run a task repeatedly on the native plugin's worker thread. The engine starts calling it after `internalSetup` returns. Each call should perform one iteration and return.
+
 ```cpp
 EXTERN_DLL_EXPORT void internalLoop() {
-  while (1) {
-    // do stuff
-  }
+    // Perform one iteration.
 }
 ```
-There's nothing much to say about it.
+
+#### Loop delay hook
+
+Export `int loopDelay(void)` to set the delay between iterations in milliseconds.
+
+```cpp
+EXTERN_DLL_EXPORT int loopDelay() {
+    return 250;
+}
+```
+
+The loader reads `loopDelay` once, before `internalSetup`. If the export is absent, the delay defaults to 500 ms. For values above 10, the engine calls `Sleep(delay)` after each iteration. A value of 10 or less makes the loop run continuously as each call returns and can use a full CPU core. The first iteration runs immediately after setup. The hook controls only the native DLL loop.
 
 ## Hooks
 
@@ -390,6 +399,93 @@ The frame is in `decode->frame`. For `ARGB32`, edit `original` and clear `prepar
 Keep both hooks quick and use their pointers only during the call.
 
 
+
+## Python plugin API
+
+Place a lowercase `.py` file in the `plugins` directory under the client's working directory and start AyuGram with PLEngine enabled. The startup loader imports the file into AyuGram's embedded Python interpreter. The HTTP `/api/runtime/load` endpoint loads native DLLs.
+
+Use `import ayu_tl` for the bindings provided by the client. The build generates `ayu_tl.pyi` alongside `scheme.h` for editor completion and type checking. The handwritten types are in [plengine.pyi.in](Telegram/SourceFiles/codegen/scheme/plengine.pyi.in).
+
+### Entry points and a working example
+
+`plugin_info()` returns a dictionary with string values for `name`, `description`, and `moduleName`. Both names must be non-empty. The loader calls `memData(context)` with an `ayu_tl.MemData` object before calling `internalSetup()`.
+
+Define every unused callback in the example as `None`. The loader looks up these attributes by name, so omitting one can fail the import. The audio and video hooks may be omitted.
+
+```python
+import ayu_tl
+
+_context = None
+
+
+def plugin_info():
+    return {
+        "name": "Trim outgoing messages",
+        "description": "Removes trailing whitespace before sending.",
+        "moduleName": "trim_outgoing.py",
+    }
+
+
+def memData(context: ayu_tl.MemData) -> None:
+    global _context
+    _context = context
+
+
+def doPreProcessMessage(text: str, output: ayu_tl.TextOutput) -> str:
+    return text.rstrip()
+
+
+def doDrawGUI(builder, ayu, plugins):
+    builder.add_heading("Trim outgoing messages")
+    builder.add_note("Trailing whitespace is removed before sending.")
+
+
+internalSetup = internalLoop = doReturnIsOnline = None
+doFilterHistoryItem = doExcludeDeleted = doDrawPopup = None
+handleRpEvent = handleHIConstruct = None
+handleMTPRequest = proxyMTPRequest = None
+handleMTPResponse = proxyMTPResponse = None
+```
+
+### Context and threads
+
+`internalSetup()` runs once during loading. If defined, `internalLoop()` runs repeatedly on a dedicated worker thread. Add your own delay inside the Python callback, for example `time.sleep(0.5)`. An unhandled exception logs an error and stops the Python loop.
+
+Keep the `MemData` object to schedule work. Use `context.addToQueue(callback)` for a no-argument callback on the main thread, or `context.with_context(callback)` to receive a fresh `MemData` for the current account on that thread.
+
+`application`, `active_session`, and `active_user` are borrowed references. The session and user can be `None`. References passed to hooks are valid only within the call and on their owning thread. Copy values such as names or IDs if you need them later. Check `.valid` before using a native reference when its availability is uncertain.
+
+```python
+def print_active_user():
+    def on_main_thread(ctx):
+        user = ctx.active_user
+        if user is not None and user.valid:
+            print(user.name)
+
+    _context.with_context(on_main_thread)
+```
+
+### Settings and hooks
+
+`doDrawGUI(builder, ayu, plugins)` builds the plugin's settings page on the UI thread. `builder` provides `add_heading`, `add_note`, `add_button`, and `add_metric`. `add_metric(title, value, subtitle)` returns a callback for updating the displayed value. `ayu` provides `add_toggle(title, getter, setter)` and `add_choice(title, options, initial, setter)`, with zero-based choice indices. `plugins` exposes `object_name` and `visible`. Use the builders during `doDrawGUI`.
+
+| Callback | Contract |
+| --- | --- |
+| `doPreProcessMessage(text, output)` | Return replacement text, or assign `output.value` and return `None`. |
+| `doFilterHistoryItem(item)` | Return `ayu_tl.FilteredState.NoMatch`, `Filtered`, or `RejectFurtherFiltering`. |
+| `doExcludeDeleted(item)` | Return `True` to exclude the item from the save-deleted feature. |
+| `doReturnIsOnline()` | Return `True` to request an online status update. |
+| `doDrawPopup(popup, item)` | Add menu entries with `popup.add_action(text, callback)` or `popup.add_separator()`. The item can be `None`. |
+| `handleRpEvent(widget, event)` | Return an `ayu_tl.EventState` value. Use `Default` for ordinary event handling. |
+| `handleHIConstruct(item, history, id, message, flags)` | Inspect an incoming message or change the item with `item.set_text(text)`. Return `True` to exit the constructor's remaining processing. |
+| `handleMTPRequest(request)` | Inspect a snapshot of the outgoing request. |
+| `proxyMTPRequest(request)` | Assign `request.body` to replace the outgoing TL payload. |
+| `handleMTPResponse(response, session, instance, main)` | Inspect the response. The transport references can be `None`. `main` identifies the main transport session. |
+| `proxyMTPResponse(response, session, instance, main)` | Assign `response.reply` to replace the incoming TL payload. |
+| `proxyAudioFrame(frame, device)` | Read or replace captured PCM with `device.read_pcm(frame)` and `device.write_pcm(frame, pcm)`. |
+| `proxyVideoFrame(frame, sink)` | Inspect the frame and sink. For ARGB frames, assign `frame.argb` with the original byte count to replace the pixels. |
+
+For the MTProto proxy hooks, return `False` to continue the proxy chain or `True` to stop calling subsequent proxies. AyuGram sends or processes the resulting payload. Request and response payloads are `bytes` containing TL data. The `ayu_tl` module also exposes selected `InputPeer` and `User` TL factories with `type_id` and `to_bytes()`, for example `ayu_tl.InputPeerSelf()`. Sending new RPCs through `Instance::sendReq` uses the native C++ API described above.
 
 ## Guides 
 

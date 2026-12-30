@@ -84,7 +84,7 @@ void BuildVersionInfo(SectionBuilder &builder) {
 		return {
 			.widget = object_ptr<Ui::FlatLabel>(
 				ctx.container,
-				rpl::single(QString("PLEngine")),
+				rpl::single(QString("PLEngine v") + QString::fromLatin1(PlEngineVersionStr)),
 				st::boxTitle),
 			.align = style::al_top,
 		};

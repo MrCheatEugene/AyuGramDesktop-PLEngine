@@ -9755,6 +9755,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram keys generated
 
 "ayu_AyuPreferences" = "AyuGram Preferences";
+"ple_PLEngine" = "Plugin Engine";
+"ple_PluginFolder" = "Plugin Folder";
+"ple_PluginHooks" = "Hooks";
+"ple_PluginFile" = "Filename";
 "ayu_DocsText" = "Documentation";
 "ayu_CategoryGeneral" = "General";
 "ayu_CategoryAppearance" = "Appearance";

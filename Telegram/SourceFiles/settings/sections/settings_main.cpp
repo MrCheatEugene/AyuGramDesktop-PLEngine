@@ -95,6 +95,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ui/settings/settings_main.h"
+#include "plengine/settings/settings_main.h"
 #include "ayu/ui/utils/ayu_profile_values.h"
 #include "ayu/utils/telegram_helpers.h"
 
@@ -398,6 +399,13 @@ void BuildSectionButtons(SectionBuilder &builder) {
 		.targetSection = AyuMain::Id(),
 		.icon = { &st::menuIconPremium },
 		.keywords = { u"ayu"_q },
+	});
+	builder.addSkip();
+	builder.addSectionButton({
+		.title = tr::ple_PLEngine(),
+		.targetSection = PLEMain::Id(),
+		.icon = { &st::menuIconExperimental },
+		.keywords = { u"ple"_q },
 	});
 	builder.addSkip();
 	builder.addDivider();

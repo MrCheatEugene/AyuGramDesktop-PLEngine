@@ -24,5 +24,6 @@ constexpr auto AppName = "AyuGram Desktop"_cs;
 constexpr auto AppFile = "AyuGram"_cs;
 constexpr auto AppVersion = 7005004;
 constexpr auto AppVersionStr = "7.5.4";
+constexpr auto PlEngineVersionStr = "0.1.2";
 constexpr auto AppBetaVersion = false;
 constexpr auto AppAlphaVersion = TDESKTOP_ALPHA_VERSION;

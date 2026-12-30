@@ -3162,17 +3162,32 @@ void HistoryItem::contributeToSlowmode(TimeId realDate) {
 	}
 }
 
+namespace {
+
+bool PluginExcludesDeletion(not_null<HistoryItem*> item) {
+	const auto hooks = FunctionsExcludeDeleted;
+	for (const auto &hook : hooks) {
+		if (hook && hook(item)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+} // namespace
+
 void HistoryItem::clearMediaAsExpired() {
 	const auto media = this->media();
 	if (!media || !media->ttlSeconds()) {
 		return;
 	}
-	const auto &settings = AyuSettings::getInstance();
-	if (settings.saveDeletedMessages() && isIncomingUnreadMedia()) {
+	const auto save = AyuSettings::getInstance().saveDeletedMessages()
+		&& !PluginExcludesDeletion(this);
+	if (save && isIncomingUnreadMedia()) {
 		return;
 	}
 	unarmMediaDestroy();
-	if (settings.saveDeletedMessages()) {
+	if (save) {
 		RemoveComponents(HistoryServiceSelfDestruct::Bit());
 		_history->owner().requestItemViewRefresh(this);
 		return;
@@ -4428,6 +4443,13 @@ void HistoryItem::setPostAuthor(const QString &postAuthor) {
 }
 
 void HistoryItem::setDeleted() {
+	(void)trySetDeleted();
+}
+
+bool HistoryItem::trySetDeleted() {
+	if (PluginExcludesDeletion(this)) {
+		return false;
+	}
 	_deleted = true;
 	_deletedAnimated = true;
 
@@ -4461,6 +4483,7 @@ void HistoryItem::setDeleted() {
 		history()->owner().requestItemViewRefresh(this);
 		history()->owner().requestItemResize(this);
 	}
+	return true;
 }
 
 bool HistoryItem::isDeleted() const {

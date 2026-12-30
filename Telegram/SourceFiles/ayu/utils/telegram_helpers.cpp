@@ -843,13 +843,12 @@ bool isMessageSavable(const not_null<HistoryItem*> item) {
 }
 
 bool SaveDeletedMessage(not_null<HistoryItem*> item) {
-	if (!isMessageSavable(item)) {
+	if (!isMessageSavable(item) || !item->trySetDeleted()) {
 		return false;
 	}
 	if (item->ttlDestroyAt() > 0) {
 		item->applyTTL(0);
 	}
-	item->setDeleted();
 	AyuMessages::addDeletedMessage(item);
 	return true;
 }

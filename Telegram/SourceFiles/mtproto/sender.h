@@ -202,6 +202,10 @@ public:
 	: _instance(instance) {
 	}
 
+	__declspec(dllexport) Instance *instancePtr() const {
+		return _instance;
+	}
+
 	[[nodiscard]] Instance &instance() const {
 		return *_instance;
 	}

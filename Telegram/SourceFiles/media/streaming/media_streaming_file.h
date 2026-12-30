@@ -56,6 +56,8 @@ private:
 		Context(not_null<FileDelegate*> delegate, not_null<Reader*> reader);
 		~Context();
 
+		void start(StartOptions options);
+		void readNextPacket();
 		void run(StartOptions options);
 
 		void interrupt();
@@ -75,8 +77,6 @@ private:
 		static int Read(void *opaque, uint8_t *buffer, int bufferSize);
 		static int64_t Seek(void *opaque, int64_t offset, int whence);
 
-		void start(StartOptions options);
-		void readNextPacket();
 
 		[[nodiscard]] int read(bytes::span buffer);
 		[[nodiscard]] int64_t seek(int64_t offset, int whence);

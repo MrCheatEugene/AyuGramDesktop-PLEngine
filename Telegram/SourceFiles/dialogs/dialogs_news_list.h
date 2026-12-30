@@ -73,6 +73,7 @@ public:
 	void retryLoading();
 	void checkActivation();
 	void setExpanded(bool expanded);
+	void saveInterests(not_null<NewsInterestsBlock*> block);
 	void save(Fn<Fn<void()>()> startVisit);
 
 	[[nodiscard]] rpl::producer<int> scrollToRequests() const;
@@ -132,7 +133,6 @@ private:
 	void applyPage(const Api::NewsFeedPage &page);
 	void holdInterests();
 	void decideInterests();
-	void saveInterests(not_null<NewsInterestsBlock*> block);
 	void interestsSaved();
 	void saveTranslation(
 		not_null<NewsTranslationBlock*> block,

@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/history_inner_widget.h"
+#include "ExternSharedVariables.h"
 
 #include "api/api_attached_stickers.h"
 #include "api/api_polls.h"
@@ -3232,6 +3233,15 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 				&st::menuIconStats);
 		}
 
+		const auto popupHooks = FunctionsDrawPopup;
+		if (!popupHooks.empty()) {
+			auto popup = Ui::PseudoPopup(_menu.get());
+			for (const auto &hook : popupHooks) {
+				if (hook) {
+					hook(&popup, item);
+				}
+			}
+		}
 		AyuUi::AddHistoryAction(_menu, item);
 		AyuUi::AddHideMessageAction(_menu, item);
 		AyuUi::AddUserMessagesAction(_menu, item);

@@ -16,7 +16,7 @@ namespace details {
 class Dcenter;
 class Session;
 
-[[nodiscard]] int GetNextRequestId();
+__declspec(dllexport) [[nodiscard]] int GetNextRequestId();
 
 } // namespace details
 
@@ -154,7 +154,7 @@ public:
 	void sendAnything(ShiftedDcId shiftedDcId = 0, crl::time msCanWait = 0);
 
 	template <typename Request>
-	mtpRequestId send(
+	__declspec(dllexport) mtpRequestId send(
 			const Request &request,
 			ResponseHandler &&callbacks = {},
 			ShiftedDcId shiftedDcId = 0,
@@ -175,7 +175,7 @@ public:
 	}
 
 	template <typename Request>
-	mtpRequestId send(
+	__declspec(dllexport) mtpRequestId send(
 			const Request &request,
 			DoneHandler &&onDone,
 			FailHandler &&onFail = nullptr,
@@ -193,7 +193,24 @@ public:
 	}
 
 	template <typename Request>
-	mtpRequestId sendProtocolMessage(
+	__declspec(dllexport) mtpRequestId sendReq(
+			const Request &request,
+			ResponseHandler &&callbacks = {},
+			ShiftedDcId shiftedDcId = 0,
+			crl::time msCanWait = 0,
+			mtpRequestId afterRequestId = 0,
+			mtpRequestId overrideRequestId = 0) {
+		return send(
+			request,
+			std::move(callbacks),
+			shiftedDcId,
+			msCanWait,
+			afterRequestId,
+			overrideRequestId);
+	}
+
+	template <typename Request>
+	__declspec(dllexport) mtpRequestId sendProtocolMessage(
 			ShiftedDcId shiftedDcId,
 			const Request &request) {
 		const auto requestId = details::GetNextRequestId();
@@ -208,7 +225,7 @@ public:
 		return requestId;
 	}
 
-	void sendSerialized(
+	__declspec(dllexport) void sendSerialized(
 			mtpRequestId requestId,
 			details::SerializedRequest &&request,
 			ResponseHandler &&callbacks,
@@ -235,7 +252,7 @@ Q_SIGNALS:
 		qint64 expireAt);
 
 private:
-	void sendRequest(
+	__declspec(dllexport) void sendRequest(
 		mtpRequestId requestId,
 		details::SerializedRequest &&request,
 		ResponseHandler &&callbacks,

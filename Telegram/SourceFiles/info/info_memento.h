@@ -100,6 +100,7 @@ public:
 		return _stack.back().get();
 	}
 
+	static Section DefaultSection(not_null<PeerData*> peer);
 	static std::shared_ptr<Memento> Default(not_null<PeerData*> peer);
 	static std::shared_ptr<Memento> ProfileWithMediaTab(
 		not_null<PeerData*> peer,
@@ -112,7 +113,6 @@ public:
 	~Memento();
 
 private:
-	static Section DefaultSection(not_null<PeerData*> peer);
 
 	static std::vector<std::shared_ptr<ContentMemento>> DefaultStack(
 		not_null<PeerData*> peer,

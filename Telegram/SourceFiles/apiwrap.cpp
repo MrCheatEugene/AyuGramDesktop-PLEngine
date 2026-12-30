@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "apiwrap.h"
+#include "ExternSharedVariables.h"
 
 #include "api/api_ai_compose_styles.h"
 #include "api/api_attached_stickers.h"
@@ -2991,6 +2992,11 @@ void ApiWrap::clearWebPageRequest(not_null<WebPageData*> page) {
 	}
 }
 
+void ApiWrap::clearWebPageRequests() {
+	_webPagesPending.clear();
+	_webPagesTimer.cancel();
+}
+
 void ApiWrap::resolveWebPages() {
 	auto ids = QVector<MTPInputMessage>(); // temp_req_id = -1
 	using IndexAndMessageIds = QPair<int32, QVector<MTPInputMessage>>;
@@ -5180,6 +5186,30 @@ void ApiWrap::sendMessage(
 		std::optional<MsgId> localMessageId,
 		Fn<void(bool)> finished,
 		bool commandOnly) {
+	auto &pluginText = message.textWithTags.text;
+	const auto legacy = FunctionsOnPrepare_Legacy;
+	for (const auto &hook : legacy) {
+		const auto utf8 = pluginText.toUtf8();
+		auto input = std::array<char, 32768>{};
+		auto output = std::array<char, 32768>{};
+		if (!hook || utf8.size() >= qsizetype(input.size())) {
+			continue;
+		}
+		std::copy(utf8.begin(), utf8.end(), input.begin());
+		hook(input.data(), output.data());
+		output.back() = '\0';
+		pluginText = QString::fromUtf8(output.data());
+	}
+	const auto hooks = FunctionsOnPrepare;
+	for (const auto &hook : hooks) {
+		if (hook) {
+			auto input = pluginText.toStdString();
+			auto output = std::string();
+			hook(&input, &output);
+			pluginText = QString::fromStdString(output);
+		}
+	}
+
 	applyGhostScheduling(message.action, message.textWithTags.text);
 	const auto clearReplyTo = prependPseudoReply(message);
 

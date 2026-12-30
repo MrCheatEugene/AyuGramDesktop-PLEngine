@@ -64,6 +64,7 @@ public:
 	[[nodiscard]] bool canExchange() const;
 	bool exchange();
 
+	void takeFromBox(SendFilesStashed &&stashed);
 	void setupBox(
 		not_null<SendFilesBox*> box,
 		Fn<void()> restoreText = nullptr);
@@ -84,7 +85,6 @@ private:
 		std::unique_ptr<Data::ComposeStash> kept);
 	void remove();
 	void sendStashed(Api::SendOptions options);
-	void takeFromBox(SendFilesStashed &&stashed);
 
 	const StashManagerDescriptor _data;
 	QPointer<SendFilesBox> _openedBox;

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/launcher.h"
 #ifdef Q_OS_WIN
+#include "plengine/debugger/Windbg.h"
 #include "plengine/PLEMains.h"
 #endif
 
@@ -24,6 +25,7 @@ int main(int argc, char *argv[]) {
 
 	const auto launcher = Core::Launcher::Create(argc, argv);
 #ifdef Q_OS_WIN
+	SetUnhandledExceptionFilter(unhandled_handler);
 	MainInject();
 #endif
 	return launcher ? launcher->exec() : 1;

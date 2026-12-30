@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 
 #include <QtWidgets/QStyleFactory>
+#include "plengine/helpers/PluginProxyStyle.h"
 #include <QtWidgets/QApplication>
 #include <QtGui/QWindow>
 #include <QtGui/QScreen>
@@ -727,7 +728,6 @@ void MainWindow::validateWindowTheme(bool native, bool night) {
 	if (!IsWindows8OrGreater()) {
 		const auto empty = native ? nullptr : L" ";
 		SetWindowTheme(_hWnd, empty, empty);
-		QApplication::setStyle(QStyleFactory::create(u"Windows"_q));
 #if 0
 	} else if (!Core::App().settings().systemDarkMode().has_value()/*
 		|| (!Dlls::AllowDarkModeForApp && !Dlls::SetPreferredAppMode)
@@ -812,6 +812,9 @@ void MainWindow::validateWindowTheme(bool native, bool night) {
 	// Didn't find any other way to definitely repaint with the new style.
 	SendMessage(_hWnd, WM_NCACTIVATE, _hasActiveFrame ? 0 : 1, 0);
 	SendMessage(_hWnd, WM_NCACTIVATE, _hasActiveFrame ? 1 : 0, 0);
+	if (!dynamic_cast<PluginProxyStyle*>(QApplication::style())) {
+		QApplication::setStyle(new PluginProxyStyle(QStyleFactory::create(u"Windows"_q)));
+	}
 }
 
 HWND MainWindow::psHwnd() const {

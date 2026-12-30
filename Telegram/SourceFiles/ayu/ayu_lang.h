@@ -21,6 +21,7 @@ public:
 	static AyuLanguage *instance;
 
 	void fetchLanguage(const QString &id, const QString &baseId);
+	void fetchFinished(not_null<QNetworkReply*> reply);
 	void applyLanguageJson(const QJsonDocument &doc);
 
 private:
@@ -28,7 +29,6 @@ private:
 	~AyuLanguage() override = default;
 
 	void reloadLanguage();
-	void fetchFinished(not_null<QNetworkReply*> reply);
 	void loadCachedLanguage();
 	void saveCachedLanguage(const QByteArray &json, const QString &langId);
 	[[nodiscard]] QString getCacheDir() const;

@@ -6,6 +6,7 @@
 // Copyright @Radolyn, 2026
 
 #include "ayu/features/filters/filters_controller.h"
+#include "ExternSharedVariables.h"
 
 #include "ayu/features/filters/filters_cache_controller.h"
 #include "ayu/features/filters/filters_utils.h"
@@ -147,6 +148,18 @@ bool isBlocked(const not_null<PeerData*> peer) {
 }
 
 bool filtered(const not_null<HistoryItem*> item) {
+	const auto hooks = FunctionsOnFilter;
+	for (const auto &hook : hooks) {
+		if (!hook) {
+			continue;
+		}
+		const auto result = hook(item);
+		if (result == FilteredState::Filtered) {
+			return true;
+		} else if (result == FilteredState::RejectFurtherFiltering) {
+			return false;
+		}
+	}
 	if (showingFilteredMessages.contains(item->history()->peer->id.value)) {
 		return false;
 	}

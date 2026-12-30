@@ -69,6 +69,7 @@ typedef AyuPlugin* (PLEInternalPluginInfo)();
 #endif
 
 typedef void (*InternalSetup)(void);
+typedef int (*InternalLoopDelaySet)(void);
 typedef void (*InternalLoop)(void);
 typedef FilteredState (*InternalDoFilterHistoryItem)(HistoryItem *);
 typedef bool (*InternalExcludeDeletion)(HistoryItem *);

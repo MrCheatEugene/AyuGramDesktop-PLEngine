@@ -72,13 +72,12 @@ public:
 
 	using ResponseType = void; // don't know real response type =(
 
-	std::shared_ptr<RequestData> _data;
-
-private:
 	explicit SerializedRequest(const RequestConstructHider::Tag &);
 
 	[[nodiscard]] size_t sizeInBytes() const;
 	[[nodiscard]] const void *dataInBytes() const;
+
+	std::shared_ptr<RequestData> _data;
 
 };
 
